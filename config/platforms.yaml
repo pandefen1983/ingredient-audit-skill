@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "description": "Where each category lives on each marketplace, plus the price bands used to break the per-query result cap. JSON-compatible YAML. Platforms without a public category tree have an empty category map: keyword queries still work, category traversal is skipped.",
+  "description": "Where each category lives on each marketplace, plus the price bands used to break the per-query result cap. `priority` 1 = 首轮重点平台（预算先给它们），2 = 次轮平台（用剩余预算）。JSON-compatible YAML. Platforms without a public category tree have an empty category map: keyword queries still work, category traversal is skipped.",
   "jd": {
     "label": "京东",
     "category": {
@@ -11,7 +11,8 @@
     "sort": "sales_desc",
     "price_bands": [[0, 20], [20, 50], [50, null]],
     "max_pages_per_band": 3,
-    "request_interval_seconds": 1.0
+    "request_interval_seconds": 1.0,
+    "priority": 1
   },
   "taobao": {
     "label": "淘宝",
@@ -23,7 +24,8 @@
     "sort": "sale_desc",
     "price_bands": [[0, 15], [15, 40], [40, null]],
     "max_pages_per_band": 3,
-    "request_interval_seconds": 1.5
+    "request_interval_seconds": 1.5,
+    "priority": 1
   },
   "douyin": {
     "label": "抖音商城",
@@ -35,52 +37,8 @@
     "sort": "sales_desc",
     "price_bands": [[0, 20], [20, null]],
     "max_pages_per_band": 2,
-    "request_interval_seconds": 2.0
-  },
-  "pdd": {
-    "label": "拼多多",
-    "access": "多多进宝 pdd.ddk.goods.search（需 client_id/secret）；无公开类别树",
-    "category": {},
-    "sort": "sales_desc",
-    "price_bands": [],
-    "max_pages_per_band": 0,
-    "request_interval_seconds": 2.0
-  },
-  "1688": {
-    "label": "1688",
-    "access": "阿里开放平台 alibaba.item.search（需企业主体与 appkey）；无公开类别树",
-    "category": {},
-    "sort": "sales_desc",
-    "price_bands": [],
-    "max_pages_per_band": 0,
-    "request_interval_seconds": 2.0
-  },
-  "xhs": {
-    "label": "小红书",
-    "access": "无公开商品搜索 API：靠商品页/笔记采集，配料多在图片中需 OCR",
-    "category": {},
-    "sort": "sales_desc",
-    "price_bands": [],
-    "max_pages_per_band": 0,
-    "request_interval_seconds": 3.0
-  },
-  "amazon": {
-    "label": "Amazon",
-    "access": "PA-API 5.0（联盟账号且有销售门槛）或详情页采集；站点由 marketplace 决定",
-    "category": {},
-    "sort": "sales_desc",
-    "price_bands": [],
-    "max_pages_per_band": 0,
-    "request_interval_seconds": 2.0
-  },
-  "iherb": {
-    "label": "iHerb",
-    "access": "无公开搜索 API：联盟 feed 或详情页采集",
-    "category": {},
-    "sort": "sales_desc",
-    "price_bands": [],
-    "max_pages_per_band": 0,
-    "request_interval_seconds": 2.0
+    "request_interval_seconds": 2.0,
+    "priority": 1
   },
   "kuaituantuan": {
     "label": "快团团",
@@ -89,7 +47,58 @@
     "sort": "sales_desc",
     "price_bands": [],
     "max_pages_per_band": 0,
-    "request_interval_seconds": 3.0
+    "request_interval_seconds": 3.0,
+    "priority": 1
+  },
+  "iherb": {
+    "label": "iHerb",
+    "access": "无公开搜索 API：联盟 feed 或详情页采集",
+    "category": {},
+    "sort": "sales_desc",
+    "price_bands": [],
+    "max_pages_per_band": 0,
+    "request_interval_seconds": 2.0,
+    "priority": 1
+  },
+  "pdd": {
+    "label": "拼多多",
+    "access": "多多进宝 pdd.ddk.goods.search（需 client_id/secret）；无公开类别树",
+    "category": {},
+    "sort": "sales_desc",
+    "price_bands": [],
+    "max_pages_per_band": 0,
+    "request_interval_seconds": 2.0,
+    "priority": 2
+  },
+  "1688": {
+    "label": "1688",
+    "access": "阿里开放平台 alibaba.item.search（需企业主体与 appkey）；无公开类别树",
+    "category": {},
+    "sort": "sales_desc",
+    "price_bands": [],
+    "max_pages_per_band": 0,
+    "request_interval_seconds": 2.0,
+    "priority": 2
+  },
+  "xhs": {
+    "label": "小红书",
+    "access": "无公开商品搜索 API：靠商品页/笔记采集，配料多在图片中需 OCR",
+    "category": {},
+    "sort": "sales_desc",
+    "price_bands": [],
+    "max_pages_per_band": 0,
+    "request_interval_seconds": 3.0,
+    "priority": 2
+  },
+  "amazon": {
+    "label": "Amazon",
+    "access": "PA-API 5.0（联盟账号且有销售门槛）或详情页采集；站点由 marketplace 决定",
+    "category": {},
+    "sort": "sales_desc",
+    "price_bands": [],
+    "max_pages_per_band": 0,
+    "request_interval_seconds": 2.0,
+    "priority": 2
   },
   "brand_site": {
     "label": "品牌官网",
@@ -98,6 +107,7 @@
     "sort": "sales_desc",
     "price_bands": [],
     "max_pages_per_band": 0,
-    "request_interval_seconds": 2.0
+    "request_interval_seconds": 2.0,
+    "priority": 2
   }
 }

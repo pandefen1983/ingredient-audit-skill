@@ -23,6 +23,13 @@ python -m src.recall.run --query 面条 --preset medical-medium --level level_3 
 # 2. 看完整计划（每条 query 带 tier 与理由）
 python -m src.recall.run --query 煎饼 --platform jd,taobao,douyin --out plan.json
 
+# 2b. 两轮跑：先重点五平台，再补其他平台
+python -m src.recall.run --query 面条 --stage 1 --summary
+python -m src.recall.run --query 面条 --platform all --stage 2 --budget 200 --summary
+
+# 2c. 一次规划全部平台，但给第一轮封顶，保证第二轮不被吃光
+python -m src.recall.run --query 面条 --platform all --budget 240 --first-budget 160 --summary
+
 # 3. 抓取结果写进缓存后，重算覆盖率漏斗
 python -m src.recall.run --query 面条 --report --cache .cache/recall.sqlite3
 ```
@@ -41,6 +48,25 @@ python -m src.recall.run --query 面条 --report --cache .cache/recall.sqlite3
 - **tier3**：同义词（挂面、龙须面）、`成分 × 形态`（荞麦挂面）
 
 预算不够时**从 tier3 开始砍**，所以计划降级方向可预测：先丢长尾，保住精准词。`dropped` 里逐条记录了被砍的项与原因。
+
+## 两阶段：重点平台先跑
+
+`config/platforms.yaml` 里每个平台带 `priority`：
+
+- `priority: 1` — 第一轮重点平台：京东、淘宝、抖音、快团团、iHerb
+- `priority: 2` — 第二轮补充平台：拼多多、1688、小红书、Amazon、品牌官网
+
+计划器按 `阶段 → tier → 平台轮转` 排序，所以：
+
+| 行为 | 说明 |
+|---|---|
+| 第一轮吃满预算 | 重点平台的 tier1/tier2/tier3 全部排在前，预算紧时第二轮会被整段砍掉（`dropped[].stage == 2`） |
+| `--first-budget N` | 给第一轮封顶 N 次请求，剩下的自动留给第二轮；超出的项记 `stage 1 budget cap` |
+| 平台轮转 | 同一 (阶段, tier) 内按平台轮转，每个平台先拿到自己第 1 条 query，再发第 2 条；预算紧也不会饿死最后一个平台 |
+| `--stage 1 / 2 / all` | 物理上分两轮执行（先重点，再补），缓存按 `platform + sku_id` 去重，两轮互不重复计数 |
+| `--platform all` | 展开成全部 10 个平台（按 config 顺序，重点平台在前） |
+
+`by_stage` 会直接告诉你两轮各花了多少请求；`by_platform` 告诉你每个平台分到几条。
 
 ## 为什么这样能缓解限流
 
