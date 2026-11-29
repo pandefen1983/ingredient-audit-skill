@@ -7,7 +7,7 @@ from pathlib import Path
 
 from src.recall.normalize import dedupe_fuzzy, normalize_spec, normalize_title, spec_grams
 from src.recall.keywords import expand_queries, load_keywords, resolve_category
-from src.recall.planner import build_plan
+from src.recall.planner import build_plan, priority_platforms, split_stages
 from src.recall.run import build_cache_report
 from src.recall.store import SkuCache
 from src.recall.taxonomy import build_category_tasks, load_platforms
@@ -109,6 +109,81 @@ class PlanTests(unittest.TestCase):
 
         plan = build_plan("米线", platforms=["douyin"], budget=20)
         json.dumps(plan.as_dict(), ensure_ascii=False)
+
+
+class TwoStageTests(unittest.TestCase):
+    """重点平台先跑，其余平台吃剩余预算。"""
+
+    FIVE = ["jd", "taobao", "douyin", "kuaituantuan", "iherb"]
+    OTHERS = ["pdd", "1688", "xhs", "amazon", "brand_site"]
+
+    def test_config_priority_defines_stage_one(self) -> None:
+        self.assertEqual(priority_platforms(PLATFORMS, 1), self.FIVE)
+        self.assertEqual(priority_platforms(PLATFORMS, 2), self.OTHERS)
+
+    def test_split_respects_requested_subset(self) -> None:
+        stage1, stage2 = split_stages(["jd", "amazon", "iherb"], PLATFORMS)
+        self.assertEqual(stage1, ["jd", "iherb"])
+        self.assertEqual(stage2, ["amazon"])
+
+    def test_explicit_first_overrides_config(self) -> None:
+        plan = build_plan(
+            "面条", platforms=self.FIVE + ["amazon"], budget=600, first=["amazon"]
+        )
+        self.assertEqual(plan.stage1_platforms, ["amazon"])
+        self.assertEqual(plan.stage2_platforms, self.FIVE, "显式 first 后，其余平台全部落到 stage 2")
+
+    def test_stage_one_is_filled_before_stage_two(self) -> None:
+        plan = build_plan(
+            "面条", preset="medical-medium", platforms=self.FIVE + self.OTHERS, budget=200
+        )
+        self.assertEqual(plan.stage2_platforms, self.OTHERS)
+        kept = {q.platform for q in plan.queries}
+        self.assertTrue(kept <= set(self.FIVE), "stage 2 一个请求都不该抢到预算")
+        summary = plan.summary()
+        self.assertEqual(summary["by_stage"]["stage2"], 0)
+        self.assertTrue(plan.dropped)
+
+    def test_first_budget_reserves_a_slice_for_stage_two(self) -> None:
+        plan = build_plan(
+            "面条",
+            platforms=self.FIVE + self.OTHERS,
+            budget=200,
+            first_budget=140,
+        )
+        summary = plan.summary()
+        self.assertEqual(summary["by_stage"]["stage1"], 140)
+        self.assertGreater(summary["by_stage"]["stage2"], 0)
+        self.assertTrue(
+            any(item["reason"] == "stage 1 budget cap" for item in plan.dropped),
+            "超出 first_budget 的 stage 1 项要留下可审计的砍单理由",
+        )
+
+    def test_tier_order_still_holds_inside_each_stage(self) -> None:
+        plan = build_plan(
+            "面条", platforms=self.FIVE + self.OTHERS, budget=10_000, first_budget=10_000
+        )
+        stages = [1 if q.platform in self.FIVE else 2 for q in plan.queries]
+        self.assertEqual(stages, sorted(stages))
+        for stage in (1, 2):
+            tiers = [
+                q.tier
+                for q in plan.queries
+                if (1 if q.platform in self.FIVE else 2) == stage
+            ]
+            self.assertEqual(tiers, sorted(tiers))
+
+    def test_stage_filter_and_all_expansion_in_cli(self) -> None:
+        from src.recall.run import _limit_to_stage, _resolve_platforms
+
+        all_platforms = _resolve_platforms("all", PLATFORMS)
+        self.assertEqual(all_platforms, self.FIVE + self.OTHERS)
+        self.assertEqual(_limit_to_stage(all_platforms, PLATFORMS, None, "1"), self.FIVE)
+        self.assertEqual(_limit_to_stage(all_platforms, PLATFORMS, None, "2"), self.OTHERS)
+        self.assertEqual(
+            _limit_to_stage(all_platforms, PLATFORMS, None, "all"),
+            self.FIVE + self.OTHERS,
+        )
 
 
 class NormalizeTests(unittest.TestCase):
