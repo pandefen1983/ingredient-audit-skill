@@ -82,6 +82,7 @@ python -m src.reporter --preset medical-medium --mode level_4 --option preservat
 - 核实商品当前可向目标国家或地区购买或配送；只有其他国家有货、需要无法确认的转运或页面已下架时，不得算作目标市场的在售强匹配。
 - 用商品同义词、俗名、原料名、用途、品牌页、类目页、旗舰店和自营店建立宽候选池。
 - 建池时优先执行 `python -m src.recall.run --query <品类> --preset <预设> --level <等级>` 生成固定召回计划（tier1 精准词 → tier2 类目分片 → tier3 长尾），按 `--budget` 与各平台 `request_interval_seconds` 串行抓取，结果写入 `.cache/recall.sqlite3`；不要临场只发一两条 query 就下结论。
+- 召回分两轮：**第一轮只打重点平台**（`config/platforms.yaml` 里 `priority: 1`，即京东、淘宝、抖音、快团团、iHerb），用 `--platform all --stage 1` 或默认参数；第一轮结果核验后，再用 `--stage 2` 打补充分平台（拼多多、1688、小红书、Amazon、品牌官网）。预算紧时先保重点平台，可用 `--first-budget` 给第二轮留出份额。
 - 同时使用目标市场常用语言和商品当地名称搜索；外文标签必须完整抄录原文，可另附中文翻译，但翻译不得替代原文证据。
 - 发现品牌后追加品牌精确搜索，并检查不同规格、新旧包装和相邻 SKU。
 - 在内部核验记录中区分 `符合`、`违反硬约束`、`重复/规格变体`、`证据不足` 四类候选及原因。
