@@ -35,6 +35,19 @@ class PresetTests(unittest.TestCase):
         self.assertEqual(self.audit("配料：大米", "medical-medium", "level_5"), "FAIL")
         self.assertEqual(self.audit("配料：燕麦", "medical-medium", "level_5"), "PASS")
 
+    def test_whole_wheat_variants_are_wheat(self) -> None:
+        # 全麦/黑全麦属于小麦制品，必须在 Level 1 就被排除
+        self.assertEqual(self.audit("配料：全麦粉、水", "medical-medium", "level_1"), "FAIL")
+        self.assertEqual(
+            self.audit("配料：荞麦粉、黑全麦粉、饮用水", "medical-medium", "level_3"), "FAIL"
+        )
+        self.assertEqual(self.audit("配料：全麦粉、水", "gluten-free"), "FAIL")
+        self.assertEqual(self.audit("配料：Whole Wheat Flour、水", "gluten-free"), "FAIL")
+        # 荞麦不含"小麦"字面，不能被误伤
+        self.assertEqual(
+            self.audit("配料：荞麦粉、饮用水", "medical-medium", "level_3"), "PASS"
+        )
+
     def test_medical_medium_optional_restrictions_are_multiselect(self) -> None:
         options = ["citric_acid", "msg", "preservatives"]
         rules = load_preset("medical-medium", "level_1", options)
