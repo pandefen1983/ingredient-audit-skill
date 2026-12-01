@@ -62,6 +62,23 @@ class PresetTests(unittest.TestCase):
         self.assertEqual(self.audit("配料：水、无麸质酱油", "gluten-free"), "PASS")
         self.assertEqual(self.audit("配料：小麦粉", "gluten-free"), "FAIL")
 
+    def test_naked_oat_is_oat_not_wheat(self) -> None:
+        # 莜麦即裸燕麦(Avena nuda)，本身不含麸质，不能当小麦硬性排除
+        self.assertEqual(self.audit("配料：裸燕麦", "gluten-free"), "WARN")
+        self.assertEqual(self.audit("配料：莜麦粉、饮用水", "gluten-free"), "WARN")
+        self.assertEqual(self.audit("配料：无麸质莜麦粉、饮用水", "gluten-free"), "PASS")
+        # 莜面制品常直接掺小麦粉，那是实含麸质，不是污染风险
+        self.assertEqual(
+            self.audit("配料：莜麦粉、小麦粉、水", "gluten-free"), "FAIL"
+        )
+        # 安疗分级里莜麦仍是燕麦：Level 1 不拦，Level 5 作为谷物例外放行
+        self.assertEqual(
+            self.audit("配料：莜麦粉、饮用水", "medical-medium", "level_1"), "PASS"
+        )
+        self.assertEqual(
+            self.audit("配料：莜麦粉、饮用水", "medical-medium", "level_5"), "PASS"
+        )
+
     def test_vegetarian_modes_differ(self) -> None:
         self.assertEqual(self.audit("配料：鱼肉、食盐", "vegetarian", "vegan"), "FAIL")
         self.assertEqual(self.audit("配料：鱼肉、食盐", "vegetarian", "lacto_ovo"), "FAIL")
