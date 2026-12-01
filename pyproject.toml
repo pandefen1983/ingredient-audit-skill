@@ -8,13 +8,14 @@ version = "0.1.0"
 description = "An auditable Codex skill for standards-based food shopping"
 readme = "README.md"
 requires-python = ">=3.10"
-license = "MIT"
+license = "AGPL-3.0-or-later"
 authors = [{ name = "Open Label Auditor Contributors" }]
 keywords = ["codex", "skill", "food-shopping", "ingredients", "medical-medium", "price-comparison"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",
+  "License :: OSI Approved :: GNU Affero General Public License v3 or later (AGPLv3+)",
 ]
 
 [project.scripts]

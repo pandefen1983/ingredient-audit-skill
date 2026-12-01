@@ -14,6 +14,21 @@
 
 ---
 
+## 📜 授权 (License)
+
+本项目采用**双授权（dual licensing）**：
+
+| 使用场景 | 授权 | 费用 |
+|---|---|---|
+| 个人自用、学习研究、非营利组织内部使用、以 AGPL-3.0 开源的集成项目 | [AGPL-3.0-or-later](LICENSE) | 免费 |
+| 闭源商用、SaaS 对外服务、嵌入闭源商业产品、企业内部营利使用 | [商业授权](COMMERCIAL-LICENSE.md) | 需书面许可 |
+
+简单说：**只要使用流向商业场景、且不愿意按 AGPL-3.0 公开源码，就需要取得商业授权**；个人与研究者完全免费。AGPL 的关键义务是“通过网络向他人提供服务也要开放对应源码”，这也是商业方通常绕不过去、需要单独授权的原因。
+
+**版本分界**：仓库早期版本按 MIT 发布，已发放的 MIT 授权永久有效、不可撤回；双授权自当前版本起生效，不追溯既往版本。
+
+---
+
 ## 🥗 支持的饮食标准 (Supported Dietary Standards)
 
 | 饮食体系 | 适用人群与场景 | 核心审核与排雷规则 |
@@ -154,7 +169,7 @@ ingredient-audit-skill/
 
 | 项目 | 说明 |
 |---|---|
-| **原始出处** | Anthony William, *Medical Medium Cleanse to Heal*（中文译本《净化以疗愈》）第 7 章 “Troublemaker Foods”，第 70–72 页 |
+| **原始出处** | Anthony William, *Medical Medium Cleanse to Heal*（中文译本《净化与疗愈》）第 7 章 “Troublemaker Foods”，第 70–72 页 |
 | **本项目做了什么** | 把书中的叙述性分级改写成 `presets/medical-medium.yaml` 里可机检的关键词规则（Level 1–5 逐级继承 + Bonus/另外限制） |
 | **本项目没做什么** | 未改写等级划分逻辑，未新增或删除原书列出的问题食物，未做任何医学验证 |
 | **详细依据** | 章节、页码、译本与 OCR 误差说明见 [`references/medical-medium-levels.md`](references/medical-medium-levels.md) |

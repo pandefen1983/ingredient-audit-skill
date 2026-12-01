@@ -60,3 +60,7 @@ If a new category is introduced, update `EXPECTED_CATEGORIES` and the validation
 - 新增黄金案例必须脱敏，并完整填写配料、价格、规格、预期状态、人工核验和单位价格字段。
 - 不得提交姓名、订单号、地址、账号、Cookie、密钥或其他隐私数据。
 - PR 必须通过单元测试、`evals/run_eval.py` 自动测评和本地 Mock Demo。
+
+## Licensing of contributions
+
+This repository is dual-licensed (AGPL-3.0-or-later for free/open use, plus a separate commercial license — see `LICENSE` and `COMMERCIAL-LICENSE.md`). By submitting a contribution you agree that it is licensed under AGPL-3.0-or-later and that the maintainer may also distribute it under the commercial license. If your employer holds rights over your work, secure their permission before contributing.

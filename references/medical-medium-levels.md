@@ -1,8 +1,9 @@
-# 《净化以疗愈》第70–72页分级依据
+# 《净化与疗愈》第70–72页分级依据
 
 ## 来源身份
 
 - 资料：Anthony William, *Medical Medium Cleanse to Heal*，第7章“Troublemaker Foods”。
+- 书名以正式出版物为准：《净化与疗愈》（*Medical Medium Cleanse to Heal* 中译本）；下方 OCR 文件名中的“净化以疗愈”为原始译本文件名，保留不改。
 - 本地定位：中文翻译/OCR第70–72页，`source_id=original:01_1_1_医疗灵媒6-净化以疗愈_彩云小译简体中文修订_第1版(20200421英文版出版).txt:22`。
 - 身份：安东尼著作中文提取文本；翻译和 OCR 可能有误差。
 - 边界：以下是对 Medical Medium 材料的忠实工程化表达，不代表现代医学已验证，也不构成医疗建议。
