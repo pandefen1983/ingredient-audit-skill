@@ -59,7 +59,8 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(len(self.lib.find(preset="gluten-free")), 1)
         latest = self.lib.lookup("jd", "100012043978")
         self.assertEqual(latest["verdict"], "PASS")
-        self.assertEqual(latest["preset"], None) if False else None
+        # 不带 preset 回查时取最近一条判定，不丢另一个预设的结论
+        self.assertEqual(latest["preset"], "gluten-free")
 
     def test_ingredient_change_without_reaudit_flags_stale(self) -> None:
         self.lib.record_result(audit_sku(_sku(), "medical-medium", "level_1"))
