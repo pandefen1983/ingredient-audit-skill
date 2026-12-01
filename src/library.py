@@ -46,6 +46,10 @@ CREATE TABLE IF NOT EXISTS products (
     ingredient_hash TEXT NOT NULL DEFAULT '',
     evidence_type  TEXT NOT NULL DEFAULT 'D',
     evidence_note  TEXT NOT NULL DEFAULT '',
+    source_tag     TEXT NOT NULL DEFAULT '',
+    priority       INTEGER NOT NULL DEFAULT 0,
+    channel        TEXT NOT NULL DEFAULT '',
+    category       TEXT NOT NULL DEFAULT '',
     first_seen     TEXT NOT NULL,
     last_seen      TEXT NOT NULL,
     PRIMARY KEY (platform, sku_id)
@@ -113,8 +117,20 @@ class ProductLibrary:
         self.conn.row_factory = sqlite3.Row
         self._init_schema()
 
+    _EXTRA_COLUMNS = (
+        ("source_tag", "TEXT NOT NULL DEFAULT ''"),
+        ("priority", "INTEGER NOT NULL DEFAULT 0"),
+        ("channel", "TEXT NOT NULL DEFAULT ''"),
+        ("category", "TEXT NOT NULL DEFAULT ''"),
+    )
+
     def _init_schema(self) -> None:
         self.conn.executescript(_SCHEMA)
+        # 老库平滑升级：缺列就补列，不重建表、不丢历史
+        existing = {row[1] for row in self.conn.execute("PRAGMA table_info(products)")}
+        for name, decl in self._EXTRA_COLUMNS:
+            if name not in existing:
+                self.conn.execute(f"ALTER TABLE products ADD COLUMN {name} {decl}")
         self.conn.commit()
 
     # ------------------------------------------------ 写入
@@ -131,6 +147,10 @@ class ProductLibrary:
         ingredient_text: str = "",
         evidence_type: str = "D",
         evidence_note: str = "",
+        source_tag: str = "",
+        priority: int = 0,
+        channel: str = "",
+        category: str = "",
         at: datetime | None = None,
     ) -> str:
         """只登记商品本身（不吃判定），返回最新的配料哈希。
@@ -159,8 +179,9 @@ class ProductLibrary:
         self.conn.execute(
             """
             INSERT INTO products (platform, sku_id, title, url, shop, spec, ingredient_text,
-                                  ingredient_hash, evidence_type, evidence_note, first_seen, last_seen)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                  ingredient_hash, evidence_type, evidence_note, source_tag,
+                                  priority, channel, category, first_seen, last_seen)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(platform, sku_id) DO UPDATE SET
                 title = excluded.title,
                 url = excluded.url,
@@ -170,12 +191,21 @@ class ProductLibrary:
                 ingredient_hash = excluded.ingredient_hash,
                 evidence_type = excluded.evidence_type,
                 evidence_note = excluded.evidence_note,
+                source_tag = CASE WHEN excluded.source_tag != '' THEN excluded.source_tag
+                                  ELSE products.source_tag END,
+                priority = CASE WHEN excluded.priority > 0 THEN excluded.priority
+                                ELSE products.priority END,
+                channel = CASE WHEN excluded.channel != '' THEN excluded.channel
+                               ELSE products.channel END,
+                category = CASE WHEN excluded.category != '' THEN excluded.category
+                                ELSE products.category END,
                 last_seen = excluded.last_seen
             """,
             (
                 platform, sku_id, preserved_title, preserved_url, preserved_shop,
                 _clean(spec), ingredients, ing_hash,
                 _clean(evidence_type).upper(), _clean(evidence_note),
+                _clean(source_tag), int(priority or 0), _clean(channel), _clean(category),
                 first_seen, stamp,
             ),
         )
@@ -268,6 +298,89 @@ class ProductLibrary:
         )
         self.conn.commit()
 
+    def seed_catalog(
+        self,
+        payload: dict[str, Any] | Iterable[dict[str, Any]],
+        *,
+        tag: str | None = None,
+        priority: int | None = None,
+        at: datetime | None = None,
+    ) -> dict[str, int]:
+        """把一份“推荐清单”灌进库：只登记商品与购买渠道，不做配料判定。
+
+        收 ``{"tag": ..., "priority": ..., "items": [...]}`` 或直接收 items 列表。
+        每条至少给 ``name_cn``，可带 name_en/brand/category/platform/store/
+        channel_raw/buy_search_url。清单里的条目证据等级一律记 ``D``——
+        来源是“某人推荐”，不等于配料已核验，不能冒充 A/B 级证据。
+        """
+        if isinstance(payload, dict):
+            items = payload.get("items") or []
+            tag = tag or _clean(payload.get("tag"))
+            priority = priority if priority is not None else payload.get("priority")
+        else:
+            items = list(payload)
+        tag = _clean(tag) or "推荐清单"
+        prio = int(priority or 0)
+        counts = {"inserted": 0, "updated": 0, "skipped": 0}
+        for item in items:
+            name_cn = _clean(item.get("name_cn") or item.get("title"))
+            if not name_cn:
+                counts["skipped"] += 1
+                continue
+            name_en = _clean(item.get("name_en"))
+            brand = _clean(item.get("brand"))
+            platform = _clean(item.get("platform")) or "推荐清单"
+            sku_id = "rec-" + _hash(f"{name_cn}|{brand}|{platform}")
+            existed = self.conn.execute(
+                "SELECT 1 FROM products WHERE platform = ? AND sku_id = ?",
+                (platform, sku_id),
+            ).fetchone()
+            channel = " ".join(x for x in (platform, _clean(item.get("store"))) if x)
+            title = f"{name_cn}｜{name_en}" if name_en else name_cn
+            self.record_product(
+                platform,
+                sku_id,
+                title=title,
+                url=_clean(item.get("buy_search_url")),
+                shop=_clean(item.get("store")),
+                spec=_clean(item.get("spec")),
+                evidence_type="D",
+                evidence_note=_clean(item.get("channel_raw")),
+                source_tag=tag,
+                priority=prio,
+                channel=channel,
+                category=_clean(item.get("category")),
+                at=at,
+            )
+            counts["updated" if existed else "inserted"] += 1
+        return counts
+
+    def mark_recommended(
+        self,
+        platform: str,
+        sku_id: str,
+        *,
+        tag: str = "安东尼推荐产品",
+        priority: int = 100,
+        channel: str = "",
+    ) -> bool:
+        """给库里已存在的商品打“推荐”标记：之后 ``find`` 会把它排到最前。"""
+        row = self.conn.execute(
+            "SELECT 1 FROM products WHERE platform = ? AND sku_id = ?",
+            (_clean(platform), _clean(sku_id)),
+        ).fetchone()
+        if not row:
+            return False
+        self.conn.execute(
+            "UPDATE products SET source_tag = ?, priority = ?,"
+            " channel = CASE WHEN ? != '' THEN ? ELSE channel END"
+            " WHERE platform = ? AND sku_id = ?",
+            (_clean(tag), int(priority), _clean(channel), _clean(channel),
+             _clean(platform), _clean(sku_id)),
+        )
+        self.conn.commit()
+        return True
+
     def ingest_many(self, results: Iterable[dict[str, Any]]) -> dict[str, int]:
         counts = {"PASS": 0, "WARN": 0, "FAIL": 0, "UNVERIFIED": 0}
         for result in results:
@@ -279,7 +392,8 @@ class ProductLibrary:
 
     _COLUMNS = (
         " p.platform, p.sku_id, p.title, p.url, p.shop, p.spec, p.ingredient_text,"
-        " p.ingredient_hash, p.evidence_type, p.first_seen, p.last_seen,"
+        " p.ingredient_hash, p.evidence_type, p.source_tag, p.priority, p.channel, p.category,"
+        " p.first_seen, p.last_seen,"
         " a.verdict, a.preset, a.mode, a.reason, a.audited_at,"
         " a.ingredient_hash AS audit_ingredient_hash,"
         " z.price, z.price_per_500g, z.captured_at AS price_at"
@@ -330,6 +444,7 @@ class ProductLibrary:
         preset: str | None = None,
         mode: str | None = None,
         trusted_only: bool = False,
+        tag: str | None = None,
         since_days: int | None = None,
         limit: int = 50,
     ) -> list[dict[str, Any]]:
@@ -345,12 +460,16 @@ class ProductLibrary:
             params.append(verdict.upper())
         if trusted_only:
             where.append("p.evidence_type IN ('A', 'B')")
+        if tag:
+            where.append("p.source_tag = ?")
+            params.append(_clean(tag))
         if since_days is not None:
             where.append("p.last_seen >= ?")
             params.append(_stamp(datetime.now(timezone.utc) - timedelta(days=since_days)))
         if where:
             sql += " WHERE " + " AND ".join(where)
-        sql += " ORDER BY p.last_seen DESC LIMIT ?"
+        # 推荐来源（安东尼推荐等）永远置顶，其余按最近出现排序
+        sql += " ORDER BY p.priority DESC, p.last_seen DESC LIMIT ?"
         params.append(int(limit))
         return self._rows(sql, params)
 
@@ -428,7 +547,8 @@ class ProductLibrary:
             ("shop", "店铺"), ("spec", "规格"), ("price", "价格"), ("price_per_500g", "单价/斤"),
             ("evidence_type", "证据等级"), ("verdict", "结论"), ("preset", "规则"),
             ("mode", "等级"), ("audited_at", "判定时间"), ("reason", "依据"),
-            ("ingredient_text", "配料表原文"),
+            ("source_tag", "推荐备注"), ("priority", "优先级"), ("category", "品类"),
+            ("channel", "购买渠道"), ("ingredient_text", "配料表原文"),
         ]
         out = Path(path)
         out.parent.mkdir(parents=True, exist_ok=True)

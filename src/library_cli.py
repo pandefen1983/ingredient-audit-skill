@@ -6,6 +6,8 @@
     label-library export 清单.csv --verdict PASS
     label-library price jd 100012043978
     label-library add results.json     # pipeline 输出的 {"results": [...]}
+    label-library recommend 推荐清单.json --tag 安东尼推荐产品 --priority 100
+    label-library find 猫爪草 --tag 安东尼推荐产品
 
 默认库文件 ``~/.anliao-food-search/library.sqlite3``，可用 ``--db`` 或
 环境变量 ``ANLIAO_LIB`` 指向别处。
@@ -32,8 +34,9 @@ def _print_rows(rows: list[dict], as_json: bool) -> None:
         price = row.get("price_per_500g") or row.get("price")
         price_text = "" if price is None else f" | ¥{float(price):.2f}"
         flag = "（配料已变，需重判）" if row.get("stale_audit") else ""
+        star = f"★{row['source_tag']} " if row.get("source_tag") else ""
         print(
-            f"{row.get('verdict', '-'):<10} {row.get('platform', ''):<6} "
+            f"{star}{row.get('verdict') or '-':<10} {row.get('platform') or '':<6} "
             f"{row.get('title', row.get('sku_id', ''))[:40]}{price_text}{flag}"
         )
         if row.get("url"):
@@ -55,6 +58,7 @@ def main(argv: list[str] | None = None) -> int:
     find.add_argument("--verdict", choices=["PASS", "WARN", "FAIL", "UNVERIFIED"])
     find.add_argument("--preset")
     find.add_argument("--mode")
+    find.add_argument("--tag", help="按推荐备注筛（如 安东尼推荐产品）")
     find.add_argument("--since", type=int, dest="since_days", metavar="DAYS")
     find.add_argument("--limit", type=int, default=50)
 
@@ -77,6 +81,11 @@ def main(argv: list[str] | None = None) -> int:
     price.add_argument("platform")
     price.add_argument("sku_id")
 
+    rec = sub.add_parser("recommend", help="导入推荐清单（品牌目录），条目带推荐备注并置顶")
+    rec.add_argument("path", help="JSON 文件；- 表示 stdin")
+    rec.add_argument("--tag", default=None, help="覆盖清单里的推荐备注")
+    rec.add_argument("--priority", type=int, default=None, help="覆盖优先级（越大越靠前）")
+
     add = sub.add_parser("add", help="导入 pipeline 结果（{\"results\": [...]}）")
     add.add_argument("path", help="JSON 文件；- 表示 stdin")
 
@@ -91,6 +100,7 @@ def main(argv: list[str] | None = None) -> int:
                     verdict=args.verdict,
                     preset=args.preset,
                     mode=args.mode,
+                    tag=args.tag,
                     since_days=args.since_days,
                     limit=args.limit,
                 ),
@@ -112,6 +122,10 @@ def main(argv: list[str] | None = None) -> int:
             _print_rows(library.stale(args.hours), args.json)
         elif args.command == "price":
             print(json.dumps(library.price_history(args.platform, args.sku_id), ensure_ascii=False, indent=2))
+        elif args.command == "recommend":
+            raw = sys.stdin.read() if args.path == "-" else Path(args.path).read_text(encoding="utf-8")
+            counts = library.seed_catalog(json.loads(raw), tag=args.tag, priority=args.priority)
+            print(json.dumps(counts, ensure_ascii=False))
         elif args.command == "add":
             raw = sys.stdin.read() if args.path == "-" else Path(args.path).read_text(encoding="utf-8")
             payload = json.loads(raw)
