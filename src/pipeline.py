@@ -101,11 +101,18 @@ def run_pipeline(
     mode: str | None = None,
     options: Iterable[str] | None = None,
     custom_exclusions: Iterable[str] | None = None,
+    library: Any | None = None,
 ) -> dict[str, Any]:
-    """Audit every recalled SKU and return results plus the coverage funnel."""
-    unique = dedupe_skus(skus)
+    """Audit every recalled SKU and return results plus the coverage funnel.
+
+    ``library`` 传入 ``src.library.ProductLibrary`` 时，判定结果会顺手落库，
+    下次同类查询可以直接从本地库回捞，不必重复抓页面。
+    """
+    unique = dedupe_skus(list(skus))
     results = [
         audit_sku(sku, preset, mode, options, custom_exclusions)
         for sku in unique
     ]
-    return {"results": results, "funnel": build_funnel(skus, results)}
+    if library is not None:
+        library.ingest_many(results)
+    return {"results": results, "funnel": build_funnel(unique, results)}
