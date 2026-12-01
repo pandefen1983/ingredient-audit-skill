@@ -43,6 +43,18 @@ description: Search, verify, and compare currently purchasable food products wor
 
 安疗 Level 1–5 必须按 [《净化以疗愈》第70–72页分级](references/medical-medium-levels.md) 和 `presets/medical-medium.yaml` 执行。不得把个人安疗清单、Clean Label 或其他饮食规则冒充为原版等级。
 
+### 安疗标准来源声明
+
+安疗分级不是本项目的原创规则，来源与归属必须随结果一并交代：
+
+- **出处**：Anthony William, *Medical Medium Cleanse to Heal*（中译《净化以疗愈》）第 7 章 “Troublemaker Foods”，第 70–72 页。中文本地定位、译本与 OCR 误差说明见 [references/medical-medium-levels.md](references/medical-medium-levels.md)。
+- **性质**：本项目只是对上述材料的工程化转写，把叙述性段落改写成可机检的关键词规则；转写过程可能引入取舍偏差，以原书为准。
+- **归属**：Medical Medium、Anthony William、书名与体系名称归作者及权利人所有。本项目与作者、出版方无隶属、代理、赞助或背书关系，也不代表其立场。
+- **边界**：Level 1–5 判定只解决“配料里有没有这本书列出的问题食物”，不构成医疗诊断、营养治疗建议或已确立的医学证据；健康相关决定请咨询医生或注册营养师。
+- **再分发**：引用、改写或再分发本项目规则时，必须保留本条来源声明与 `references/medical-medium-levels.md`，不得删去出处后当作自有标准发布。
+
+在输出结果里提到等级时，用“安疗标准（依据 Medical Medium《净化以疗愈》第70–72页分级）”这类带出处的表述，不要只写“符合安疗标准”让人误以为是本工具自定的标准。
+
 ### 选择素食标准后
 
 单选 `vegan`（纯素）、`lacto_ovo`（蛋奶素）或 `pescatarian`（鱼素）。
@@ -142,7 +154,7 @@ python -m src.reporter --preset medical-medium --mode level_4 --option preservat
 2. `配料表原文`：逐字完整抄录包装或精确 SKU 页面上的全部配料。
 3. `食品添加剂原文`：逐字完整抄录；没有独立添加剂栏时写明“包装未单列”，不能自行省略。
 4. 复合配料括号内容、过敏原声明、共线/交叉污染警示。
-5. 所选预设、等级、附加限制，以及逐项 `PASS/WARN` 理由；出现任一硬约束 `FAIL` 时整项剔除，不得展示为结果。
+5. 所选预设、等级、附加限制，以及逐项 `PASS/WARN` 理由；出现任一硬约束 `FAIL` 时整项剔除，不得展示为结果。选用安疗标准时，等级必须写成带出处的形式（如“安疗标准 L3（依据 Medical Medium《净化以疗愈》第70–72页）”），不得只写“符合安疗标准”。
 6. 目标国家或地区、当前普通可得价格、币种、优惠条件、运费、配送限制和核验日期。
 7. 该商品页面所有当前可购买规格；分别列出总净重和每 500g 单价。中国大陆以 `元/斤` 展示，其他市场使用当地币种 `/500g`。
 8. 目标市场精确 SKU 的购买链接和关键证据链接。

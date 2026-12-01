@@ -148,6 +148,27 @@ ingredient-audit-skill/
 
 ---
 
+## 📖 安疗标准来源与归属 (Attribution)
+
+本项目的**安疗（Medical Medium）分级规则不是原创**，而是对第三方出版物的工程化转写，出处与归属如下：
+
+| 项目 | 说明 |
+|---|---|
+| **原始出处** | Anthony William, *Medical Medium Cleanse to Heal*（中文译本《净化以疗愈》）第 7 章 “Troublemaker Foods”，第 70–72 页 |
+| **本项目做了什么** | 把书中的叙述性分级改写成 `presets/medical-medium.yaml` 里可机检的关键词规则（Level 1–5 逐级继承 + Bonus/另外限制） |
+| **本项目没做什么** | 未改写等级划分逻辑，未新增或删除原书列出的问题食物，未做任何医学验证 |
+| **详细依据** | 章节、页码、译本与 OCR 误差说明见 [`references/medical-medium-levels.md`](references/medical-medium-levels.md) |
+
+**归属声明**：Medical Medium、Anthony William、相关书名与体系名称归作者及权利人所有。本项目与 Anthony William、其出版方及官方团队**无隶属、代理、赞助或背书关系**，本项目的内容与结论不代表原作者立场，也不应被当作官方资料引用。
+
+**非医疗声明**：Level 1–5 与 Bonus 规则只用于回答“这款商品的配料表里有没有书中列出的问题食物”，属于饮食偏好筛选，**不构成医疗诊断、临床营养治疗建议或已确立的医学证据**。任何与健康相关的决定，请咨询医生或注册营养师。
+
+**再分发要求**：引用、改写或再分发本项目的安疗规则时，必须保留本节声明与 `references/medical-medium-levels.md` 的出处信息，不得删去来源后当作自有标准发布或用于商业宣传中的“权威标准”背书。
+
+> 说明：`presets/gluten-free.yaml`、`presets/vegetarian.yaml`、`presets/clean-label.yaml` 为通用食品安全与标签常识整理，不依附于任何单一第三方体系；其判定同样不构成医学建议。
+
+---
+
 ## ⚠️ 免责声明 (Disclaimer)
 
 本工具仅用于辅助解析公开食品配料表信息与饮食偏好筛选，不构成任何医疗诊断、临床营养治疗建议或已确立的医学证据。食品厂商可能随时更改配方，购买及食用前请务必以商品实物外包装的最新**配料表**为准。

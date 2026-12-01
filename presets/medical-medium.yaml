@@ -1,6 +1,15 @@
 {
   "name": "medical-medium",
   "description": "Operational transcription of the cumulative Level 1-5 and Bonus list in the Chinese translation/OCR of Cleanse to Heal, pp. 70-72. This represents Medical Medium material, not medical advice or established medical evidence.",
+  "attribution": {
+    "author": "Anthony William",
+    "work": "Medical Medium Cleanse to Heal",
+    "chapter": "Chapter 7 - Troublemaker Foods",
+    "pages": "70-72 (Chinese translation, OCR)",
+    "rights_holder": "Anthony William and respective rights holders",
+    "relationship": "not affiliated with, endorsed by, or sponsored by the author or publisher",
+    "redistribution": "keep this attribution and references/medical-medium-levels.md when redistributing these rules"
+  },
   "source": {
     "title": "Medical Medium Cleanse to Heal",
     "location": "Chinese translation/OCR, pp. 70-72, chapter 7",
