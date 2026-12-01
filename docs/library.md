@@ -68,3 +68,23 @@ with ProductLibrary() as lib:
 - 库只记录“看到的原文和据此下的结论”，不替代商家改价/改配料的实时核验；`stale` 就是给这件事留的口子。
 - 价格是采集时刻的快照，不等于当前售价。
 - 判定规则来自 `presets/*.yaml`；库里的历史结论不会随规则更新自动重算，改规则后要 `label-library stale` 圈出来重跑。
+
+## 推荐清单：把「安东尼推荐品牌」放进来并置顶
+
+`products` 表多三列：`source_tag`（推荐备注，如 `安东尼推荐产品`）、`priority`（越大越靠前）、
+`channel`（购买渠道）、`category`（品类）。老库启动时会自动补列，不重建表。
+
+```bash
+label-library recommend data/anthony-recommended.json   # 灌入 241 条与购买渠道
+label-library find 猫爪草                               # 推荐条目自动排第一位
+label-library find --tag 安东尼推荐产品                  # 只看推荐清单
+label-library export 清单.csv --tag 安东尼推荐产品
+```
+
+- 清单条目只登记商品与渠道，证据等级一律 `D`：**“某人推荐”不等于配料已核验**，
+  `verified()`（A/B 级证据 + PASS）依旧不会把它们当成已核实商品。
+- 已经在库里判定过的商品，用 `mark_recommended(platform, sku_id)` 打标记即可置顶，
+  判定结论不会丢。
+- `find()` 排序改为 `priority DESC, last_seen DESC`，所以推荐条目永远在搜索结果第一屏。
+- 渠道落地到「平台 + 店铺 + 站内搜索 URL」（`buy_search_url`），页面只给到
+  「淘宝搜某店 / iherb / 亚马逊」这种粒度时，这就是能点的最近一跳。

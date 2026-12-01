@@ -134,3 +134,91 @@ class LibraryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RecommendedCatalogTests(unittest.TestCase):
+    """推荐清单（安东尼推荐品牌目录）入��与置顶。"""
+
+    def setUp(self) -> None:
+        self.lib = ProductLibrary(":memory:")
+
+    def tearDown(self) -> None:
+        self.lib.close()
+
+    def _record_plain(self, title="普通燕麦片") -> None:
+        self.lib.record_product("jd", "100012043978", title=title, url="https://item.jd.com/1.html")
+
+    def test_recommended_item_ranks_first(self) -> None:
+        self._record_plain()
+        counts = self.lib.seed_catalog({"tag": "安东尼推荐产品", "priority": 100,
+                                        "items": [{"name_cn": "猫爪草", "name_en": "cat's claw",
+                                                   "brand": "Vimergy", "category": "supplement",
+                                                   "platform": "淘宝", "store": "Vimergy海外旗舰店"}]})
+        self.assertEqual(counts["inserted"], 1)
+        rows = self.lib.find()
+        self.assertEqual(rows[0]["title"].split("｜")[0], "猫爪草")
+        self.assertEqual(rows[0]["source_tag"], "安东尼推荐产品")
+        self.assertEqual(rows[0]["priority"], 100)
+        # 推荐条目没有配料证据，不能冒充已核验
+        self.assertEqual(rows[0]["evidence_type"], "D")
+
+    def test_find_by_tag(self) -> None:
+        self._record_plain()
+        self.lib.seed_catalog({"tag": "安东尼推荐产品", "priority": 100,
+                               "items": [{"name_cn": "螺旋藻", "platform": "淘宝", "store": "Vimergy海外旗舰店"}]})
+        tagged = self.lib.find(tag="安东尼推荐产品")
+        self.assertEqual(len(tagged), 1)
+        self.assertEqual(tagged[0]["title"], "螺旋藻")
+        self.assertEqual(len(self.lib.find(tag="不存在的备注")), 0)
+
+    def test_mark_recommended_promotes_existing(self) -> None:
+        self._record_plain("金沙河刀削面")
+        self.assertFalse(self.lib.mark_recommended("jd", "0100012043978"))
+        self.assertTrue(self.lib.mark_recommended("jd", "100012043978", channel="淘宝 Vimergy海外旗舰店"))
+        row = self.lib.find()[0]
+        self.assertEqual(row["source_tag"], "安东尼推荐产品")
+        self.assertEqual(row["priority"], 100)
+        self.assertEqual(row["channel"], "淘宝 Vimergy海外旗舰店")
+        # 打标记不会改动证据等级
+        self.assertEqual(row["evidence_type"], "D")
+
+    def test_old_database_gets_new_columns(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "old.sqlite3"
+            import sqlite3
+            conn = sqlite3.connect(str(path))
+            conn.execute(
+                "CREATE TABLE products (platform TEXT NOT NULL, sku_id TEXT NOT NULL, title TEXT NOT NULL DEFAULT '',"
+                " url TEXT NOT NULL DEFAULT '', shop TEXT NOT NULL DEFAULT '', spec TEXT NOT NULL DEFAULT '',"
+                " ingredient_text TEXT NOT NULL DEFAULT '', ingredient_hash TEXT NOT NULL DEFAULT '',"
+                " evidence_type TEXT NOT NULL DEFAULT 'D', evidence_note TEXT NOT NULL DEFAULT '',"
+                " first_seen TEXT NOT NULL, last_seen TEXT NOT NULL, PRIMARY KEY (platform, sku_id))"
+            )
+            conn.commit(); conn.close()
+            with ProductLibrary(path) as lib:
+                lib.record_product("jd", "1", title="旧库商品")
+                lib.seed_catalog({"items": [{"name_cn": "生蜂蜜", "platform": "iherb"}]})
+                self.assertEqual(len(lib.find()), 2)
+                seeded = lib.find(tag="推荐清单")
+                self.assertEqual(len(seeded), 1)
+                self.assertEqual(seeded[0]["title"], "生蜂蜜")
+
+    def test_bundled_catalog_is_wellformed(self) -> None:
+        payload = json.loads((Path(__file__).resolve().parents[1] / "data" / "anthony-recommended.json")
+                             .read_text(encoding="utf-8"))
+        items = payload["items"]
+        self.assertGreater(len(items), 200)
+        for item in items:
+            self.assertTrue(item["name_cn"])
+            self.assertTrue(item["platform"])
+        # 覆盖四大类
+        self.assertEqual({item["category"] for item in items}, {"supplement", "tea", "kitchen", "food"})
+
+    def test_full_catalog_seeds_into_library(self) -> None:
+        payload = json.loads((Path(__file__).resolve().parents[1] / "data" / "anthony-recommended.json")
+                             .read_text(encoding="utf-8"))
+        counts = self.lib.seed_catalog(payload)
+        self.assertEqual(counts["inserted"], len(payload["items"]))
+        stats = self.lib.stats()
+        self.assertEqual(stats["products"], len(payload["items"]))
+        self.assertEqual(self.lib.find(tag="安东尼推荐产品", limit=5)[0]["priority"], 100)
