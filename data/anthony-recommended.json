@@ -2926,7 +2926,10 @@
    "buy_search_url": "https://cn.iherb.com/search?kw=BrownRicepasta%20CassavaPasta%20cn.iherb.com",
    "source": "anthony-recommended",
    "tag": "安东尼推荐产品",
-   "priority": 100
+   "priority": 100,
+   "buy_sku_url": "https://cn.iherb.com/pr/jovial-organic-grain-free-cassava-spaghetti-8-oz-227-g/101900",
+   "buy_status": "verified",
+   "buy_note": "iherb 商品页（8oz 木薯意面，库存可查）"
   },
   {
    "name_en": "Cassavaflour",
@@ -2939,7 +2942,10 @@
    "buy_search_url": "https://cn.iherb.com/search?kw=Cassavaflour%20cn.iherb.com",
    "source": "anthony-recommended",
    "tag": "安东尼推荐产品",
-   "priority": 100
+   "priority": 100,
+   "buy_sku_url": "https://cn.iherb.com/pr/otto-s-naturals-multi-purpose-cassava-flour-16-oz-453-g/105091",
+   "buy_status": "path_guess",
+   "buy_note": "路径由同名商品页推得，需点开确认"
   },
   {
    "name_en": "ChickpeaPasta",
@@ -2952,7 +2958,10 @@
    "buy_search_url": "https://www.vitacost.com/search?searchterm=ChickpeaPasta%20www.vitacost.com",
    "source": "anthony-recommended",
    "tag": "安东尼推荐产品",
-   "priority": 100
+   "priority": 100,
+   "buy_sku_url": "https://www.vitacost.com/banza-chickpea-elbow-pasta",
+   "buy_status": "out_of_stock",
+   "buy_note": "已核实商品页，当前显示 Out of stock"
   },
   {
    "name_en": "coconutamino",
@@ -2965,7 +2974,10 @@
    "buy_search_url": "https://cn.iherb.com/search?kw=coconutamino%20cn.iherb.com",
    "source": "anthony-recommended",
    "tag": "安东尼推荐产品",
-   "priority": 100
+   "priority": 100,
+   "buy_sku_url": "https://cn.iherb.com/pr/big-tree-farms-organic-coco-aminos-marinade-sauce-10-fl-oz-296-ml/70906",
+   "buy_status": "verified",
+   "buy_note": "iherb 商品页（10 fl oz 椰子氨基，原味）"
   },
   {
    "name_en": "Coconutsugar",
@@ -2991,7 +3003,10 @@
    "buy_search_url": "https://cn.iherb.com/search?kw=PotatoFlakes%20cn.iherb.com",
    "source": "anthony-recommended",
    "tag": "安东尼推荐产品",
-   "priority": 100
+   "priority": 100,
+   "buy_sku_url": "https://cn.iherb.com/pr/bob-s-red-mill-potato-flakes-instant-mashed-potatoes-16-oz-454-g/97773",
+   "buy_status": "path_guess",
+   "buy_note": "路径由同名商品页推得，需点开确认"
   },
   {
    "name_en": "Datesugar",
