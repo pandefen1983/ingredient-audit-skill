@@ -16,6 +16,10 @@ from .pricer import normalize_price
 
 GROUPS = ("A", "B+", "不合格")
 
+IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".bmp", ".tif", ".tiff"}
+TEXT_SUFFIXES = {".txt"}  # 只认 .txt，避免把 README.md 之类文档当背标文本
+META_SUFFIXES = {".json"}
+
 
 def _read_text(entry: dict[str, Any]) -> str:
     if entry.get("text"):
@@ -24,6 +28,94 @@ def _read_text(entry: dict[str, Any]) -> str:
     if path:
         return Path(path).read_text(encoding="utf-8")
     return ""
+
+
+def scan_dir(root: str | Path) -> dict[str, Any]:
+    """扫目录：按同名不同后缀配对 <sku>.jpg + <sku>.txt，可选 <sku>.json 带名称/价格。
+
+    配对规则：
+    - 只有图没有文本 -> 进 pending（待识别），必须先 OCR 才能回灌；
+    - 只有文本没有图 -> 仍回灌，但标“无图证”，最高只能到 B+；
+    - 同名文件多于一个（两张图 / 两个 txt / 两个 json）-> 进 problems，绝不瞎配。
+    """
+    base = Path(root)
+    if not base.is_dir():
+        raise ValueError(f"目录不存在：{base}")
+
+    groups: dict[str, dict[str, list[Path]]] = {}
+    for item in sorted(base.iterdir()):
+        if not item.is_file():
+            continue
+        suffix = item.suffix.lower()
+        if suffix in IMAGE_SUFFIXES:
+            slot = "image"
+        elif suffix in TEXT_SUFFIXES:
+            slot = "text"
+        elif suffix in META_SUFFIXES:
+            slot = "meta"
+        else:
+            continue
+        groups.setdefault(item.stem, {"image": [], "text": [], "meta": []})[slot].append(item)
+
+    entries: list[dict[str, Any]] = []
+    pending: list[dict[str, Any]] = []
+    problems: list[dict[str, Any]] = []
+
+    for stem, found in groups.items():
+        for slot, label in (("text", "OCR 文本"), ("image", "背标照片"), ("meta", "同名 json")):
+            if len(found[slot]) > 1:
+                problems.append(
+                    {
+                        "sku": stem,
+                        "reason": f"同名{label}冲突：" + "、".join(p.name for p in found[slot]),
+                    }
+                )
+                break
+        else:
+            meta: dict[str, Any] = {}
+            if found["meta"]:
+                try:
+                    meta = json.loads(found["meta"][0].read_text(encoding="utf-8"))
+                except json.JSONDecodeError as exc:
+                    problems.append({"sku": stem, "reason": f"同名 json 不是合法 JSON：{exc}"})
+                    continue
+                if not isinstance(meta, dict):
+                    problems.append({"sku": stem, "reason": "同名 json 顶层必须是对象"})
+                    continue
+            name = str(meta.get("name") or stem)
+
+            if not found["text"]:
+                pending.append(
+                    {
+                        "sku": stem,
+                        "name": name,
+                        "image": str(found["image"][0]) if found["image"] else "",
+                        "reason": "待识别：只有背标照片、没有 OCR 文本，先对图片做 OCR 再回灌",
+                    }
+                )
+                continue
+
+            entry: dict[str, Any] = {
+                "sku": stem,
+                "name": name,
+                "text_file": str(found["text"][0]),
+            }
+            if found["image"]:
+                entry["evidence"] = str(found["image"][0])
+            else:
+                entry["scan_note"] = "无图证：只有 OCR 文本、没有背标照片，最高只能到 B+"
+            for key in ("price", "spec"):
+                if meta.get(key) is not None:
+                    entry[key] = meta[key]
+            entries.append(entry)
+
+    return {
+        "root": str(base),
+        "entries": entries,
+        "pending": pending,
+        "problems": problems,
+    }
+
 
 
 def run_batch(
@@ -57,6 +149,9 @@ def run_batch(
                 unit_price = normalize_price(entry["price"], entry["spec"]).get("price_per_500g")
             except (ValueError, KeyError, TypeError) as exc:
                 pricing_error = str(exc)
+        notes = list(result["notes"])
+        if entry.get("scan_note"):
+            notes.append(str(entry["scan_note"]))
         rows.append(
             {
                 "sku": sku,
@@ -64,7 +159,7 @@ def run_batch(
                 "level": result["level"],
                 "verdict": result["verdict"],
                 "ingredients": result["ingredients"],
-                "notes": result["notes"],
+                "notes": notes,
                 "price_per_500g": unit_price,
                 "pricing_error": pricing_error,
             }
@@ -76,6 +171,23 @@ def run_batch(
         key=lambda r: (r["price_per_500g"] is None, r["price_per_500g"] or 0),
     )
     return {"rows": rows, "groups": by_level, "count": len(rows)}
+
+
+def run_scan(
+    root: str | Path,
+    preset: str = "medical-medium",
+    mode: str | None = "level_3",
+    options: list[str] | None = None,
+    state: dict[str, Any] | None = None,
+    now: float | None = None,
+) -> dict[str, Any]:
+    """扫目录 + 批量判定：把 scan_dir 的配对结果直接跑成三栏表。"""
+    scanned = scan_dir(root)
+    result = run_batch(scanned["entries"], preset, mode, options, state=state, now=now)
+    result["root"] = scanned["root"]
+    result["pending"] = scanned["pending"]
+    result["problems"] = scanned["problems"]
+    return result
 
 
 def render_markdown(result: dict[str, Any], preset: str, mode: str | None) -> str:
@@ -128,21 +240,50 @@ def render_markdown(result: dict[str, Any], preset: str, mode: str | None) -> st
         for row in errors:
             lines.append(f"- {row['name']}：{row['pricing_error']}")
         lines.append("")
+
+    pending = result.get("pending") or []
+    if pending:
+        lines.append("## 待识别（只有背标照片、还没有 OCR 文本，暂不计入判定）")
+        lines.append("")
+        for item in pending:
+            lines.append(f"- `{item['sku']}`（{item['name']}）：{item['reason']}")
+            if item.get("image"):
+                lines.append(f"  - 原图：`{item['image']}`")
+        lines.append("")
+
+    problems = result.get("problems") or []
+    if problems:
+        lines.append("## 配对失败（文件命名冲突或元数据损坏，未参与判定）")
+        lines.append("")
+        for item in problems:
+            lines.append(f"- `{item['sku']}`：{item['reason']}")
+        lines.append("")
     return "\n".join(lines)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="src.ocr_batch", description="批量背标 OCR 结果表")
-    parser.add_argument("--input", required=True, help="JSON 数组，或 {entries:[...]}")
+    parser.add_argument("--input", help="JSON 数组，或 {entries:[...]}")
+    parser.add_argument(
+        "--input-dir",
+        help="扫目录模式：按 <sku>.jpg + <sku>.txt（可选 <sku>.json）自动配对后批量判定",
+    )
     parser.add_argument("--preset", default="medical-medium")
     parser.add_argument("--mode", default="level_3")
     parser.add_argument("--option", action="append", default=[])
     parser.add_argument("--out", default="")
     args = parser.parse_args(argv)
 
-    raw = json.loads(Path(args.input).read_text(encoding="utf-8"))
-    entries = raw.get("entries", raw) if isinstance(raw, dict) else raw
-    result = run_batch(entries, args.preset, args.mode, args.option)
+    if bool(args.input) == bool(args.input_dir):
+        parser.error("必须且只能给一个：--input（JSON）或 --input-dir（目录）")
+
+    if args.input_dir:
+        result = run_scan(args.input_dir, args.preset, args.mode, args.option)
+    else:
+        raw = json.loads(Path(args.input).read_text(encoding="utf-8"))
+        entries = raw.get("entries", raw) if isinstance(raw, dict) else raw
+        result = run_batch(entries, args.preset, args.mode, args.option)
+
     print(json.dumps(result, ensure_ascii=False, indent=2))
     if args.out:
         Path(args.out).write_text(

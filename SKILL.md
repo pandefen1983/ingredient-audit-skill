@@ -132,7 +132,9 @@ python -m src.reporter --preset medical-medium --mode level_4 --option preservat
 1. 生成任务单：`python -m src.escalate plan --input candidates.json --confirm-authorized --out .cache/escalate_tasks.md`。任务按缺口优先级排序（缺配料表 > 缺麸质声明 > 模糊成分）。
 2. 按任务单逐条打开精确 SKU 页 → 客服会话 → 粘贴首轮话术。话术固定要三样：背标配料表照片、是否含小麦/大麦/黑麦/麸质、是否与含小麦产品共线。
 3. 客服给“放心买”“以包装为准”这类答复时，用任务单里的追问话术再要一次图；仍无实质信息即记为 `vague`。
-4. 拿到图片存 `evidence/<sku>.jpg`，用图片识别能力 OCR 后回灌引擎：`python -m src.ocr verify --sku <sku> --text-file ocr.txt --evidence evidence/<sku>.jpg`。质量闸门不过、或引擎非 PASS，一律降为 B+ 并标人工复核。
+4. 拿到图片存 `evidence/<sku>.jpg`，OCR 文本存 `evidence/<sku>.txt`（同名配对），用图片识别能力逐字提取后回灌引擎：单条用 `python -m src.ocr verify --sku <sku> --text-file evidence/<sku>.txt --evidence evidence/<sku>.jpg`；一轮有多个 SKU 时扫目录批量跑 `python -m src.ocr_batch --input-dir evidence/ --out .cache/verify_table.md`。质量闸门不过、或引擎非 PASS，一律降为 B+ 并标人工复核。
+   - 扫目录只认 `.txt` 文本，不认 `.md`，避免把文档当背标；可选 `<sku>.json` 写 `{"name":..., "price":..., "spec":...}` 参与元/斤换算。
+   - 只有图没有 `.txt` 进“待识别”栏（不算证据，必须先 OCR）；只有 `.txt` 没有图仍判定但标“无图证”，最高 B+；同名两个图或两个 txt 进“配对失败”栏，不得任选其一。
 5. 登记结果：`python -m src.escalate record --sku <sku> --outcome photo|written_label|oral_no_gluten|vague --evidence evidence/<sku>.jpg`。
 
 证据等级映射（硬规则）：

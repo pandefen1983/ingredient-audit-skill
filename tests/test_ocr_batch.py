@@ -78,5 +78,115 @@ class BatchTests(unittest.TestCase):
         self.assertIn("本轮无", md)
 
 
+class ScanDirTests(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, name, content):
+        path = self.root / name
+        if name.lower().endswith((".jpg", ".png")):
+            path.write_bytes(content.encode("utf-8"))
+        else:
+            path.write_text(content, encoding="utf-8")
+        return path
+
+    def scan(self):
+        from src.ocr_batch import scan_dir
+
+        return scan_dir(self.root)
+
+    def test_pairs_image_and_text_by_stem(self):
+        self.write("jinshahe.jpg", "fake-image")
+        self.write("jinshahe.txt", PASS_TEXT)
+        scanned = self.scan()
+        self.assertEqual(len(scanned["entries"]), 1)
+        entry = scanned["entries"][0]
+        self.assertEqual(entry["sku"], "jinshahe")
+        self.assertTrue(entry["evidence"].endswith("jinshahe.jpg"))
+        self.assertTrue(entry["text_file"].endswith("jinshahe.txt"))
+        self.assertEqual(scanned["pending"], [])
+
+    def test_image_without_text_goes_pending(self):
+        self.write("shixiaobao.jpg", "fake-image")
+        scanned = self.scan()
+        self.assertEqual(scanned["entries"], [])
+        self.assertEqual(len(scanned["pending"]), 1)
+        self.assertIn("待识别", scanned["pending"][0]["reason"])
+
+    def test_text_without_image_keeps_but_marks(self):
+        self.write("enyuan.txt", PASS_TEXT)
+        scanned = self.scan()
+        self.assertEqual(len(scanned["entries"]), 1)
+        self.assertNotIn("evidence", scanned["entries"][0])
+        self.assertIn("无图证", scanned["entries"][0]["scan_note"])
+
+    def test_duplicate_images_are_problem_not_guessed(self):
+        self.write("dup.jpg", "a")
+        self.write("dup.png", "b")
+        self.write("dup.txt", PASS_TEXT)
+        scanned = self.scan()
+        self.assertEqual(scanned["entries"], [])
+        self.assertEqual(len(scanned["problems"]), 1)
+        self.assertIn("同名背标照片冲突", scanned["problems"][0]["reason"])
+
+    def test_sidecar_json_carries_name_price_spec(self):
+        import json as _json
+
+        self.write("fugu.jpg", "fake-image")
+        self.write("fugu.txt", PASS_TEXT)
+        self.write("fugu.json", _json.dumps({"name": "赴谷 有机纯荞麦扁面", "price": 12.9, "spec": "200g"}))
+        scanned = self.scan()
+        entry = scanned["entries"][0]
+        self.assertEqual(entry["name"], "赴谷 有机纯荞麦扁面")
+        self.assertEqual(entry["price"], 12.9)
+
+    def test_broken_sidecar_is_problem(self):
+        self.write("bad.jpg", "fake-image")
+        self.write("bad.txt", PASS_TEXT)
+        self.write("bad.json", "{not json")
+        scanned = self.scan()
+        self.assertEqual(scanned["entries"], [])
+        self.assertEqual(len(scanned["problems"]), 1)
+
+    def test_run_scan_builds_three_way_table(self):
+        from src.ocr_batch import run_scan
+
+        self.write("jinshahe.jpg", "img1")
+        self.write("jinshahe.txt", PASS_TEXT)
+        self.write("jinshahe.json", '{"name":"金沙河 100%荞麦刀削面","price":16.9,"spec":"1000g"}')
+        self.write("baixiang.jpg", "img2")
+        self.write("baixiang.txt", FAIL_TEXT)
+        self.write("peng.jpg", "img3")
+        result = run_scan(self.root, state={"skus": {}, "platform_days": {}})
+        self.assertEqual(len(result["groups"]["A"]), 1)
+        self.assertEqual(result["groups"]["A"][0]["name"], "金沙河 100%荞麦刀削面")
+        self.assertAlmostEqual(result["groups"]["A"][0]["price_per_500g"], 8.45, places=2)
+        self.assertEqual(len(result["groups"]["不合格"]), 1)
+        self.assertEqual(len(result["pending"]), 1)
+        md = render_markdown(result, "medical-medium", "level_3")
+        self.assertIn("## 待识别", md)
+
+    def test_run_scan_ignores_unrelated_files(self):
+        from src.ocr_batch import run_scan
+
+        self.write("notes.pdf", "x")
+        self.write("readme.md", "x")
+        result = run_scan(self.root, state={"skus": {}, "platform_days": {}})
+        self.assertEqual(result["count"], 0)
+
+    def test_missing_directory_raises(self):
+        from src.ocr_batch import scan_dir
+
+        with self.assertRaises(ValueError):
+            scan_dir(self.root / "nope")
+
+
 if __name__ == "__main__":
     unittest.main()
