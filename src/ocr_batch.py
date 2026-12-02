@@ -85,12 +85,17 @@ def scan_dir(root: str | Path) -> dict[str, Any]:
             name = str(meta.get("name") or stem)
 
             if not found["text"]:
+                if found["image"]:
+                    reason = "待识别：只有背标照片、没有 OCR 文本，先对图片做 OCR 再回灌"
+                else:
+                    reason = "待采集：目录里没有背标照片也没有 OCR 文本，只有商品元数据"
                 pending.append(
                     {
                         "sku": stem,
                         "name": name,
                         "image": str(found["image"][0]) if found["image"] else "",
-                        "reason": "待识别：只有背标照片、没有 OCR 文本，先对图片做 OCR 再回灌",
+                        "reason": reason,
+                        "meta": meta,
                     }
                 )
                 continue
@@ -99,6 +104,7 @@ def scan_dir(root: str | Path) -> dict[str, Any]:
                 "sku": stem,
                 "name": name,
                 "text_file": str(found["text"][0]),
+                "meta": meta,
             }
             if found["image"]:
                 entry["evidence"] = str(found["image"][0])
@@ -116,6 +122,113 @@ def scan_dir(root: str | Path) -> dict[str, Any]:
         "problems": problems,
     }
 
+
+
+CHECKLIST_QUESTIONS = (
+    "背标配料表清晰照片（要含配料、食品添加剂、过敏原/共线提示、净含量）",
+    "是否含小麦、大麦、黑麦或任何麸质来源（含酱油、麦芽糊精等隐藏来源）",
+    "是否与含小麦/麸质产品共线生产",
+)
+
+
+def render_checklist(
+    sku: str,
+    name: str,
+    reason: str,
+    meta: dict[str, Any] | None = None,
+    has_image: bool = False,
+    preset: str = "medical-medium",
+    mode: str | None = "level_3",
+    today: str = "",
+) -> str:
+    meta = meta or {}
+    lines = [f"# 背标待核清单：{name}", ""]
+    lines.append(f"- SKU：`{sku}`")
+    lines.append(f"- 当前状态：{reason}")
+    lines.append(f"- 预设：{preset} / {mode or '-'}")
+    if today:
+        lines.append(f"- 生成日期：{today}")
+    lines.append("")
+
+    lines.append("## 商品信息（来自商品页，属 B 级证据，不能单独判合格）")
+    lines.append("")
+    if meta.get("store"):
+        lines.append(f"- 店铺：{meta['store']}")
+    if meta.get("spec"):
+        lines.append(f"- 规格：{meta['spec']}")
+    if meta.get("price") is not None:
+        lines.append(f"- 价格：{meta['price']}")
+    if meta.get("page_ingredients"):
+        lines.append(f"- 页面配料原文：{meta['page_ingredients']}")
+    if meta.get("url"):
+        lines.append(f"- 商品链接：{meta['url']}")
+    lines.append("")
+
+    lines.append("## 要向客服索取的三样")
+    lines.append("")
+    for idx, question in enumerate(CHECKLIST_QUESTIONS, 1):
+        lines.append(f"{idx}. {question}")
+    lines.append("")
+    lines.append("> 话术：麻烦发一张这款的背标配料表照片，并确认是否含小麦/麸质、是否与含小麦产品共线，谢谢。")
+    lines.append("")
+
+    lines.append("## 存盘命名（同名配对，扫目录靠文件名配对）")
+    lines.append("")
+    lines.append(f"- 背标照片：`{sku}.jpg`")
+    lines.append(f"- OCR 文本：`{sku}.txt`（对照片逐字识别后写入，保留“配料表：…”开头）")
+    lines.append(f"- 元数据：`{sku}.json`（已有则可直接编辑本清单里的字段）")
+    if has_image:
+        lines.append("- 当前已有照片，缺 `.txt`：先 OCR，再回灌。")
+    lines.append("")
+
+    lines.append("## 回灌命令")
+    lines.append("")
+    lines.append("```bash")
+    lines.append("python -m src.ocr_batch --input-dir . --out verify_table.md")
+    lines.append("```")
+    lines.append("")
+    lines.append("证据阶梯：背标照片 + OCR 过质量闸门且引擎 PASS = A；客服逐字给配料文字 = B+；口头称无麸质 = B；含糊答复 = 待核实。")
+    return "\n".join(lines)
+
+
+def write_checklists(
+    root: str | Path,
+    out_dir: str | Path | None = None,
+    preset: str = "medical-medium",
+    mode: str | None = "level_3",
+    today: str = "",
+) -> list[str]:
+    """为缺图或缺文本的 SKU 各写一份背标待核清单；已有完整图文的跳过。"""
+    scanned = scan_dir(root)
+    out = Path(out_dir) if out_dir else Path(root)
+    out.mkdir(parents=True, exist_ok=True)
+
+    items: list[tuple[str, str, str, dict[str, Any], bool]] = []
+    for item in scanned["pending"]:
+        items.append(
+            (
+                item["sku"],
+                item["name"],
+                item["reason"],
+                item.get("meta") or {},
+                bool(item.get("image")),
+            )
+        )
+    for entry in scanned["entries"]:
+        if entry.get("scan_note"):
+            items.append(
+                (entry["sku"], entry["name"], entry["scan_note"], entry.get("meta") or {}, False)
+            )
+
+    paths: list[str] = []
+    for sku, name, reason, meta, has_image in items:
+        path = out / f"{sku}.md"
+        path.write_text(
+            render_checklist(sku, name, reason, meta, has_image, preset, mode, today),
+            encoding="utf-8",
+        )
+        paths.append(str(path))
+    return paths
 
 
 def run_batch(
@@ -243,7 +356,7 @@ def render_markdown(result: dict[str, Any], preset: str, mode: str | None) -> st
 
     pending = result.get("pending") or []
     if pending:
-        lines.append("## 待识别（只有背标照片、还没有 OCR 文本，暂不计入判定）")
+        lines.append("## 待识别 / 待采集（缺背标照片或缺 OCR 文本，暂不计入判定）")
         lines.append("")
         for item in pending:
             lines.append(f"- `{item['sku']}`（{item['name']}）：{item['reason']}")
@@ -272,6 +385,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--mode", default="level_3")
     parser.add_argument("--option", action="append", default=[])
     parser.add_argument("--out", default="")
+    parser.add_argument(
+        "--todo",
+        action="store_true",
+        help="为缺图或缺 OCR 文本的 SKU 在输入目录里各写一份背标待核清单 <sku>.md",
+    )
+    parser.add_argument(
+        "--todo-out",
+        default="",
+        help="指定待核清单输出目录（默认写在 --input-dir 目录里）",
+    )
     args = parser.parse_args(argv)
 
     if bool(args.input) == bool(args.input_dir):
@@ -289,6 +412,19 @@ def main(argv: list[str] | None = None) -> int:
         Path(args.out).write_text(
             render_markdown(result, args.preset, args.mode), encoding="utf-8"
         )
+    if args.todo or args.todo_out:
+        if not args.input_dir:
+            parser.error("--todo/--todo-out 只能配合 --input-dir 使用")
+        checklists = write_checklists(
+            args.input_dir,
+            args.todo_out or None,
+            args.preset,
+            args.mode,
+            today=__import__("datetime").date.today().isoformat(),
+        )
+        import sys
+
+        print(json.dumps({"checklists": checklists}, ensure_ascii=False), file=sys.stderr)
     return 0
 
 

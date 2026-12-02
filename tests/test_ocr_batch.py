@@ -188,5 +188,69 @@ class ScanDirTests(unittest.TestCase):
             scan_dir(self.root / "nope")
 
 
+class ChecklistTests(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, name, content):
+        (self.root / name).write_text(content, encoding="utf-8")
+
+    def test_meta_only_sku_is_marked_as_to_collect(self):
+        from src.ocr_batch import scan_dir
+
+        self.write("kejinou-1l.json", '{"name":"柯金偶 枫叶树糖浆","price":131,"spec":"1L"}')
+        item = scan_dir(self.root)["pending"][0]
+        self.assertIn("待采集", item["reason"])
+        self.assertEqual(item["meta"]["name"], "柯金偶 枫叶树糖浆")
+
+    def test_checklist_written_per_sku(self):
+        from src.ocr_batch import write_checklists
+
+        self.write(
+            "kejinou-1l.json",
+            '{"name":"柯金偶 枫叶树糖浆","price":131,"spec":"1L","store":"永惠康食品店"}',
+        )
+        self.write("kirkland-1l.json", '{"name":"柯克兰 有机枫糖浆","price":198,"spec":"1L"}')
+        paths = write_checklists(self.root, today="2026-12-03")
+        self.assertEqual(len(paths), 2)
+        text = (self.root / "kejinou-1l.md").read_text(encoding="utf-8")
+        self.assertIn("背标待核清单", text)
+        self.assertIn("永惠康食品店", text)
+        self.assertIn("待采集", text)
+        self.assertIn("kejinou-1l.jpg", text)
+        self.assertIn("是否含小麦", text)
+
+    def test_complete_sku_gets_no_checklist(self):
+        from src.ocr_batch import write_checklists
+
+        self.write("ok.jpg", "img")
+        self.write("ok.txt", PASS_TEXT)
+        self.assertEqual(write_checklists(self.root), [])
+
+    def test_text_only_sku_gets_checklist_for_photo(self):
+        from src.ocr_batch import write_checklists
+
+        self.write("onlytext.txt", PASS_TEXT)
+        paths = write_checklists(self.root)
+        self.assertEqual(len(paths), 1)
+        self.assertIn("无图证", (self.root / "onlytext.md").read_text(encoding="utf-8"))
+
+    def test_checklist_into_custom_dir(self):
+        from src.ocr_batch import write_checklists
+
+        self.write("a.json", '{"name":"A"}')
+        out = self.root / "_todo"
+        paths = write_checklists(self.root, out)
+        self.assertEqual(len(paths), 1)
+        self.assertTrue(paths[0].endswith("_todo/a.md"))
+
+
 if __name__ == "__main__":
     unittest.main()

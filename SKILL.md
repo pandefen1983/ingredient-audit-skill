@@ -148,6 +148,17 @@ python -m src.reporter --preset medical-medium --mode level_4 --option preservat
 
 口头答复永远不能单独把商品判为合格；成交页、客服话术、检测报告截图都必须绑定到精确 SKU 和当前在售规格。
 
+## 候选归档与背标待核清单（默认执行，不再询问）
+
+每轮给出合格候选后，直接落地归档，不要问用户“要不要建目录/要不要存清单”：
+
+1. 在当前工作目录建 `evidence/`，为每个候选建 `<sku>.json`，字段：`name`、`store`、`spec`、`price`、`url`、`page_ingredients`（商品页配料原文）、`checked_at`。
+2. SKU 命名统一用「品牌缩写-规格」小写连字符，如 `kejinou-250ml`、`kirkland-1l`；一个 SKU 只对应一套文件，重名就换更精确的前缀，不得覆盖。
+3. 生成待核清单：`python -m src.ocr_batch --input-dir evidence/ --todo`，为每个缺图或缺 OCR 文本的 SKU 各写一份 `<sku>.md`（含三项索取话术、存盘命名、回灌命令）。
+4. 回复里只说清单位置和每个 SKU 缺什么，不要把清单正文整段贴进对话。
+5. 用户回传照片后：OCR 结果写 `evidence/<sku>.txt`，再跑 `python -m src.ocr_batch --input-dir evidence/ --out .cache/verify_table.md`，用 A / B+ / 不合格三栏更新结论。
+6. 清单只列已在售、已核过价格与配料的候选；被硬性排除的商品不得进 `evidence/`，也不要为它生成清单。
+
 ## 授权与再分发
 
 - 本 Skill 为双授权：默认 [AGPL-3.0-or-later](LICENSE)（免费使用，但通过网络向他人提供服务时须开放对应源码）；闭源商用、SaaS 对外服务、嵌入闭源商业产品需取得 [商业授权](COMMERCIAL-LICENSE.md)。
