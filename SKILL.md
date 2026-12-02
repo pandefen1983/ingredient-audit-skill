@@ -154,6 +154,8 @@ python -m src.reporter --preset medical-medium --mode level_4 --option preservat
 
 每轮给出合格候选后，直接落地归档，不要问用户“要不要建目录/要不要存清单”：
 
+0. **不需要征询同意**：只要本轮查到在售候选——不分境内平台、跨境站、品牌官网、线下仓储店页面——就直接建 `evidence/<sku>.json` 和待核清单。回复末尾**不得**出现“要不要我也归档”“要不要生成清单”这类询问；只报归档了哪些、缺什么。只有被硬性排除（含小麦、果葡糖浆、加水稀释等）的商品不归档。
+
 1. 在当前工作目录建 `evidence/`，为每个候选建 `<sku>.json`，字段：`name`、`store`、`spec`、`price`、`url`、`page_ingredients`（商品页配料原文）、`checked_at`。
 2. SKU 命名统一用「品牌缩写-规格」小写连字符，如 `kejinou-250ml`、`kirkland-1l`；一个 SKU 只对应一套文件，重名就换更精确的前缀，不得覆盖。
 3. 生成待核清单：`python -m src.ocr_batch --input-dir evidence/ --todo`，为每个缺图或缺 OCR 文本的 SKU 各写一份 `<sku>.md`（含三项索取话术、存盘命名、回灌命令）。
