@@ -24,8 +24,10 @@ COOLDOWN_HOURS = 72
 
 # 证据升级阶梯：答复形态 -> 可采信的最高证据等级
 OUTCOME_LEVEL: dict[str, str] = {
-    "photo": "A",           # 背标照片 -> OCR -> 引擎重新判定
-    "written_label": "B+",  # 客服发来配料文字/截图，可逐字抄录
+    "photo": "A",                # 官方/客服背标照片 -> OCR -> 引擎重新判定
+    "user_photo_bound": "A-",    # 公开投稿的自购自拍，且有订单号绑定
+    "user_photo_unbound": "B",   # 公开投稿，无订单绑定，只能当线索
+    "written_label": "B+",       # 客服发来配料文字/截图，可逐字抄录
     "oral_no_gluten": "B",  # 客服口头说“无麸质/不含小麦”
     "vague": "待核实",       # “放心买”“以包装为准”等无信息量答复
     "no_answer": "待核实",
@@ -196,7 +198,7 @@ def record(
         row["note"] = note
     if evidence_path:
         row["evidence_path"] = evidence_path
-    if outcome == "photo":
+    if outcome in {"photo", "user_photo_bound", "user_photo_unbound"}:
         row["requires_ocr_recheck"] = True
     save_state(state)
     return state["skus"][sku]
@@ -270,7 +272,7 @@ def main(argv: list[str] | None = None) -> int:
             sku_name=args.name,
         )
         print(json.dumps(row, ensure_ascii=False, indent=2))
-        if args.outcome == "photo":
+        if args.outcome in {"photo", "user_photo_bound", "user_photo_unbound"}:
             print("提示：photo 仅代表拿到图片，必须 OCR 后回灌 src.auditor 复核才能判 A。")
         return 0
 

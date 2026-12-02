@@ -74,9 +74,26 @@ def quality(block: str) -> dict[str, Any]:
     ratio = junk_ratio(block)
     if ratio > 0.15:
         reasons.append(f"乱码比例 {ratio:.0%}")
-    if not re.search(r"[、，,]", block) and len(block) < 6:
+    # 单一配料的背标本就短（如「枫树糖浆」），阈值放到 4 字；
+    # 短于 4 字仍按截断处理（如只拍到「荞麦」），不许升 A。
+    if not re.search(r"[、，,]", block) and len(block) < 4:
         reasons.append("缺少分隔符且内容过短")
     return {"ok": not reasons, "reasons": reasons, "length": len(block), "junk_ratio": round(ratio, 3)}
+
+
+# 照片来源绑定：决定同样清晰的背标能给到哪一级
+BINDING_OFFICIAL = "official"   # 官方/客服/生产商背标
+BINDING_ORDER = "order"         # 自购自拍，且有订单号或购买凭证绑定
+BINDING_NONE = "none"           # 公开投稿，无订单绑定
+
+LEVEL_RANK = {"不合格": 0, "B": 1, "B+": 2, "A-": 3, "A": 4}
+
+
+def cap_level(level: str, cap: str) -> str:
+    """把等级压到不超过 cap；不合格永远不合格。"""
+    if level == "不合格":
+        return level
+    return level if LEVEL_RANK[level] <= LEVEL_RANK[cap] else cap
 
 
 def verify(
@@ -89,8 +106,13 @@ def verify(
     sku_name: str = "",
     state: dict[str, Any] | None = None,
     now: float | None = None,
+    binding: str = BINDING_OFFICIAL,
 ) -> dict[str, Any]:
-    """回灌一张背标照片的 OCR 文本，算出等级并写入状态。"""
+    """回灌一张背标照片的 OCR 文本，算出等级并写入状态。
+
+    binding 决定来源上限：official 可到 A；order 最高 A-；none 最高 B。
+    公开收集表的陌生上传一律按 none 处理，除非补上了订单号。
+    """
     block = extract_ingredients(ocr_text)
     quality_result = quality(block)
 
@@ -105,6 +127,10 @@ def verify(
         level = "A"
         notes = ["背标 OCR + 引擎 PASS"]
         outcome = "photo"
+        if binding == BINDING_ORDER:
+            notes.append("自购自拍 + 订单绑定，最高 A-，不替代官方背标")
+        elif binding == BINDING_NONE:
+            notes.append("公开投稿，无订单绑定，最高 B")
     else:
         level = "B+"
         notes = (
@@ -113,6 +139,11 @@ def verify(
             else [f"引擎判 {verdict}，未达 A"]
         )
         outcome = "written_label"
+
+    if level == "A" and binding == BINDING_ORDER:
+        level = "A-"
+    elif binding == BINDING_NONE:
+        level = cap_level(level, "B")
 
     state = state if state is not None else load_state()
     now = now if now is not None else time.time()
@@ -125,6 +156,7 @@ def verify(
             "level": level,
             "answered_at": now,
             "requires_ocr_recheck": False,
+            "binding": binding,
             "ocr": {
                 "ingredients": block,
                 "verdict": verdict,
@@ -141,6 +173,7 @@ def verify(
     return {
         "sku": sku,
         "level": level,
+        "binding": binding,
         "verdict": verdict,
         "ingredients": block,
         "quality": quality_result,

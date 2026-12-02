@@ -165,6 +165,21 @@ ingredient-audit-skill/
 
 ---
 
+## 📮 公开背标收集表 (Public Back-Label Intake)
+
+任何用户都能上传背标，但证据等级随来源降级，不会因“有人传过”就直接算合格：
+
+- 公开表单（免登录、可匿名）：https://my.feishu.cn/share/base/shrc6SF7dDC90Q59mV4zSXXT3Of
+- 必填：商品名、平台、背标照片；填了订单号/购买凭证才能把商品和证据绑起来
+- 等级：官方/客服背标 + OCR PASS = `A`；自购自拍 + 订单绑定 = `A-`；无绑定的陌生投稿 = `B`（只作线索）
+- 原图仅用于 OCR，入库只存识别出的配料文字与判定，不长期留照片
+
+回灌命令：
+
+```bash
+python -m src.backlabel_form --input submissions.json --out .cache/intake.json --writeback .cache/writeback.json
+```
+
 ## 📖 安疗标准来源与归属 (Attribution)
 
 本项目的**安疗（Medical Medium）分级规则不是原创**，而是对第三方出版物的工程化转写，出处与归属如下：

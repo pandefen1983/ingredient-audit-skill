@@ -141,8 +141,10 @@ python -m src.reporter --preset medical-medium --mode level_4 --option preservat
 
 | 客服答复形态 | 可采信等级 | 能否进合格结果 |
 |---|---|---|
-| 背标照片，OCR 后引擎 PASS | A | 可以 |
+| 官方/客服/生产商背标照片，OCR 后引擎 PASS | A | 可以 |
+| 用户自购自拍背标 + 订单号绑定，OCR 后引擎 PASS | A- | 可以，须注明“用户实拍，非官方” |
 | 客服逐字给出配料文字/截图 | B+ | 可以，须注明“客服提供，非背标实拍” |
+| 公开投稿的背标，无订单绑定 | B | 不可以，只能当线索（见下节） |
 | 口头称“无麸质/不含小麦” | B | 不可以，只能进待核实候选 |
 | “放心买”“以包装为准” | 待核实 | 不可以 |
 
@@ -158,6 +160,36 @@ python -m src.reporter --preset medical-medium --mode level_4 --option preservat
 4. 回复里只说清单位置和每个 SKU 缺什么，不要把清单正文整段贴进对话。
 5. 用户回传照片后：OCR 结果写 `evidence/<sku>.txt`，再跑 `python -m src.ocr_batch --input-dir evidence/ --out .cache/verify_table.md`，用 A / B+ / 不合格三栏更新结论。
 6. 清单只列已在售、已核过价格与配料的候选；被硬性排除的商品不得进 `evidence/`，也不要为它生成清单。
+
+## 公开背标收集表（所有用户可提交）
+
+任何人（含非本圈子用户）都能拍背标上传，但**等级随来源降级**，不因“有人上传过”就自动算合格。
+
+收集表（飞书多维表格，公开、免登录、匿名提交）：
+
+`https://my.feishu.cn/share/base/shrc6SF7dDC90Q59mV4zSXXT3Of`
+
+底表「安疗背标证据库 / 商品背标」，字段：`商品名`（必填）、`SKU`、`平台`、`店铺`、`规格`、`价格`、`订单号或购买凭证`（必填）、`背标照片`（必填）、`识别文字（配料）`、`判定`、`备注`。前两项必填是刻意设的：没有订单号的投稿无法绑定商品，只能降到线索。
+
+入库流程（收到投稿后按此执行，不再问用户）：
+
+1. 读表单记录：`lark-cli base +record-list --base-token <base_token> --table-id tblCQAylv3oSMabM`；只处理「判定」为空或「待采集」的行。
+2. 用图片识别能力逐字读背标（含净含量、致敏原、SC 号），不臆造、不补全被裁掉的字；读不出就留空并注明“照片模糊”。
+3. 落成 `submissions.json`：`{"submissions":[{"name","sku","platform","store","spec","price","order_id","ocr_text","note"}]}`。
+4. 回灌 + 生成回填：`python -m src.backlabel_form --input submissions.json --out .cache/intake.json --writeback .cache/writeback.json`。
+   - 有订单号/凭证（≥4 位）→ 绑定 → 最高 `A-`；
+   - 无订单绑定 → 最高 `B`（线索，不进合格结果）；
+   - 引擎 FAIL → 不合格，直接剔除。
+5. 写回底表（**只写文字和判定，不写原图**）：按 `+record-batch-update` 把 `识别文字（配料）` 与 `判定` 回填到对应记录；`判定` 取值只能是 `待采集/通过A/通过A-/待复核B+/线索B/不合格`。
+6. 需要参与比价的，再把 `fields` 落成 `evidence/<sku>.json`，之后走扫目录与待核清单那套。
+
+硬规则：
+
+- 公开投稿**不能**升级为 A；要 A 必须拿到官方/客服/生产商背标原图，走 `src.ocr verify` 默认 official 通道。
+- 同一 SKU 收到多份陌生投稿**不叠加升级**，取最高单份结果；互相矛盾的投稿一律留 B 并标注冲突。
+- 订单号只保留后 4 位或去敏后再写进底表，不落完整单号、手机号、地址。
+- 原图仅用于 OCR，判定只以识别文字为准；底表不长期存用户照片，识别完成后可由维护者清理附件。
+- 有人上传不等于“已核实”，回复里必须写清等级（`通过A- 用户实拍，非官方` / `线索B 未经绑定`）。
 
 ## 授权与再分发
 
