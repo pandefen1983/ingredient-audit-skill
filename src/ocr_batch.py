@@ -183,8 +183,10 @@ def render_checklist(
 
     lines.append("## 回灌命令")
     lines.append("")
+    lines.append("在 evidence/ 的上一级目录执行（不在该目录执行时，把 --input-dir 换成 evidence 的绝对路径）：")
+    lines.append("")
     lines.append("```bash")
-    lines.append("python -m src.ocr_batch --input-dir . --out verify_table.md")
+    lines.append("python -m src.ocr_batch --input-dir evidence/ --out .cache/verify_table.md")
     lines.append("```")
     lines.append("")
     lines.append("证据阶梯：背标照片 + OCR 过质量闸门且引擎 PASS = A；客服逐字给配料文字 = B+；口头称无麸质 = B；含糊答复 = 待核实。")
