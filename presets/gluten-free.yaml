@@ -5,12 +5,15 @@
   "base": {
     "exclude_terms": [],
     "allow_terms": ["无麸质燕麦", "无麸质酱油", "无麸质生抽", "麦芽糊精"],
-    "fail_patterns": [],
+    "fail_patterns": [
+      {"pattern": "(?<!无)麸质", "reason": "Contains gluten unless the exact SKU carries a gluten-free statement"},
+      {"pattern": "gluten(?!-?free)", "reason": "Contains gluten unless the exact SKU carries a gluten-free statement"}
+    ],
     "warn_patterns": []
   },
   "modes": {
     "strict": {
-      "exclude_terms": ["小麦", "大麦", "黑麦", "麦芽", "麦芽提取物", "斯佩耳特小麦", "黑小麦", "全麦", "黑全麦", "全麦粉", "黑全麦粉", "全麦面粉", "whole wheat", "wholewheat", "普通燕麦", "谷朊粉"],
+      "exclude_terms": ["小麦", "大麦", "黑麦", "麦芽", "麦芽提取物", "斯佩耳特小麦", "黑小麦", "全麦", "黑全麦", "全麦粉", "黑全麦粉", "全麦面粉", "whole wheat", "wholewheat", "普通燕麦", "谷朊粉", "麦麸", "啤酒", "麦芽醋"],
       "warn_patterns": [
         {"pattern": "(?<!无麸质)(酱油|生抽|老抽)", "reason": "May contain wheat unless the exact SKU is certified gluten-free"},
         {"pattern": "麦芽糊精|食用淀粉|变性淀粉", "reason": "Source is not disclosed; verify the exact label and manufacturer statement"},
