@@ -28,16 +28,12 @@ description: Search, verify, and compare currently purchasable food products wor
 ### 选择安疗标准后
 
 1. 单选一个最高等级：Level 1、2、3、4 或 5。等级逐级继承，因此不要让用户重复多选等级。
-2. 另列多选的 Bonus/另外限制：
-   - Bonus：完全去除盐和复合调味料（纯香辛料可以）
-   - Bonus：暂时完全避免激进脂肪
-   - 酒精
-   - 天然/人工香料
-   - 营养酵母
-   - 柠檬酸
-   - 阿斯巴甜及其他人工甜味剂
-   - 味精及相关隐藏来源
-   - 防腐剂
+2. 另列多选的 Bonus/另外限制，共 5 项（原书 7 类已按下列分组归并）：
+   - Bonus：完全去除盐和复合调味料（单一纯香辛料仍可以）
+   - Bonus：暂时完全避免“激进脂肪”，即大部分热量来自脂肪的食物：各种肉、骨汤、肉汤、牛油果（鳄梨）、坚果与种子及其酱、各种油、黄油、奶油、牛奶、椰肉椰浆
+   - 酒精（料酒、黄酒、米酒、白酒、啤酒、葡萄酒）
+   - 天然或人工香料、香精（含配料表里的 flavor/flavour）与防腐剂（山梨酸钾、苯甲酸钠、脱氢乙酸钠、亚硝酸钠、丙酸钙/钠）
+   - 营养酵母、柠檬酸、阿斯巴甜及其他人工甜味剂（三氯蔗糖、安赛蜜、糖精、代糖）、味精及隐藏来源（谷氨酸钠、酵母抽提物、水解植物蛋白、呈味核苷酸二钠）
 3. 用户未选择附加项时，只应用所选等级，不自动添加个人偏好。
 
 > 注：原书第 72 页的“限制或去除”清单里还列有**甲醛**一项，本工具不再提供该选项。原因是配料表没有任何合法的甲醛标示路径（GB 2760 未收录为食品添加剂，违法添加更不会标示），按关键词筛选既拿不到证据、又会误伤海产品等天然本底，属于只会产生假阴性和误判的规则。该书原文仍如实保留在 `references/medical-medium-levels.md` 中供核对，但不参与判定；若将来要恢复，按原文在 preset 的 `optional_rules` 里加回 `formaldehyde` 即可。
@@ -79,11 +75,11 @@ description: Search, verify, and compare currently purchasable food products wor
 使用确定性模块合并等级、附加项和用户自定义排除词：
 
 ```powershell
-python -m src.schema medical-medium --mode level_4 --option preservatives --option msg
+python -m src.schema medical-medium --mode level_4 --option flavors_preservatives --option yeast_citric_sweetener_msg
 ```
 
 ```powershell
-python -m src.reporter --preset medical-medium --mode level_4 --option preservatives --ingredients "配料：水、山梨酸钾" --price 12.9 --spec "100g*2袋"
+python -m src.reporter --preset medical-medium --mode level_4 --option flavors_preservatives --ingredients "配料：水、山梨酸钾" --price 12.9 --spec "100g*2袋"
 ```
 
 程序匹配不能证明配料文字属于购买链接；必须先核验精确 SKU 身份。

@@ -57,7 +57,7 @@ print(output["funnel"])
 
 ```python
 from src.pipeline import audit_sku
-audit_sku(sku, "medical-medium", "level_3", options=["preservatives"])
+audit_sku(sku, "medical-medium", "level_3", options=["flavors_preservatives"])
 ```
 
 ## 覆盖率漏斗

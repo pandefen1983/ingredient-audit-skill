@@ -49,7 +49,7 @@ class PresetTests(unittest.TestCase):
         )
 
     def test_medical_medium_optional_restrictions_are_multiselect(self) -> None:
-        options = ["citric_acid", "msg", "preservatives"]
+        options = ["yeast_citric_sweetener_msg", "flavors_preservatives"]
         rules = load_preset("medical-medium", "level_1", options)
         self.assertEqual(audit_ingredients("配料：水、柠檬酸", rules)["status"], "FAIL")
         self.assertEqual(audit_ingredients("配料：水、味精", rules)["status"], "FAIL")
@@ -116,10 +116,10 @@ class PricingTests(unittest.TestCase):
             "配料：水、柠檬酸",
             "medical-medium",
             "level_1",
-            ["citric_acid"],
+            ["yeast_citric_sweetener_msg"],
         )
         self.assertEqual(report["conclusion"], "FAIL")
-        self.assertEqual(report["options"], ["citric_acid"])
+        self.assertEqual(report["options"], ["yeast_citric_sweetener_msg"])
 
 
 if __name__ == "__main__":
