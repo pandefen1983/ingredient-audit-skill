@@ -77,9 +77,6 @@
     "msg": {
       "exclude_terms": ["谷氨酸钠", "味精", "酵母抽提物", "酵母提取物", "水解植物蛋白", "呈味核苷酸二钠"]
     },
-    "formaldehyde": {
-      "exclude_terms": ["甲醛", "formaldehyde"]
-    },
     "preservatives": {
       "exclude_terms": ["防腐剂", "山梨酸钾", "苯甲酸钠", "脱氢乙酸钠", "亚硝酸钠", "丙酸钙", "丙酸钠"]
     }

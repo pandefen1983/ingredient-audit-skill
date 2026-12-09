@@ -37,9 +37,10 @@ description: Search, verify, and compare currently purchasable food products wor
    - 柠檬酸
    - 阿斯巴甜及其他人工甜味剂
    - 味精及相关隐藏来源
-   - 甲醛
    - 防腐剂
 3. 用户未选择附加项时，只应用所选等级，不自动添加个人偏好。
+
+> 注：原书第 72 页的“限制或去除”清单里还列有**甲醛**一项，本工具不再提供该选项。原因是配料表没有任何合法的甲醛标示路径（GB 2760 未收录为食品添加剂，违法添加更不会标示），按关键词筛选既拿不到证据、又会误伤海产品等天然本底，属于只会产生假阴性和误判的规则。该书原文仍如实保留在 `references/medical-medium-levels.md` 中供核对，但不参与判定；若将来要恢复，按原文在 preset 的 `optional_rules` 里加回 `formaldehyde` 即可。
 
 安疗 Level 1–5 必须按 [《净化与疗愈》第70–72页分级](references/medical-medium-levels.md) 和 `presets/medical-medium.yaml` 执行。不得把个人安疗清单、Clean Label 或其他饮食规则冒充为原版等级。
 
